@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Phone Diagnostics</title>
+<style>
+:root{--bg:#000;--surface:#111;--raised:#1a1a1a;--border:#2a2a2a;--text:#fff;--sec:#888;--muted:#555;--ok:#22c55e;--err:#ef4444;--warn:#f59e0b;--r:16px;--rs:12px;--rx:8px;--t:.2s cubic-bezier(.4,0,.2,1)}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;overflow:hidden}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overscroll-behavior:none}
+.header{padding:20px 24px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;background:var(--bg);z-index:10}
+.header-title{font-size:20px;font-weight:700;letter-spacing:-.3px}
+.header-sub{font-size:12px;color:var(--sec);margin-top:2px}
+.icon-btn{width:40px;height:40px;border-radius:var(--rx);border:1px solid var(--border);background:var(--surface);color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:var(--t)}
+.icon-btn:active{transform:scale(.92);background:var(--raised)}
+.icon-btn svg{width:20px;height:20px;fill:currentColor}
+.scroll-area{flex:1;overflow-y:auto;overflow-x:hidden;padding:16px 16px 40px;scroll-behavior:smooth}
+.scroll-area::-webkit-scrollbar{display:none}
+.section{margin-bottom:16px}
+.section-title{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--sec);padding:0 8px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:600px){.grid{grid-template-columns:repeat(3,1fr)}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:18px 16px;display:flex;flex-direction:column;align-items:center;gap:10px;cursor:pointer;transition:var(--t);position:relative;overflow:hidden}
+.card:active{transform:scale(.97);background:var(--raised)}
+.card.active-test{background:var(--text);color:var(--bg);border-color:var(--text);animation:cp 1.5s ease-in-out infinite}
+@keyframes cp{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.15)}50%{box-shadow:0 0 0 8px rgba(255,255,255,0)}}
+.card.active-test .card-icon,.card.active-test .card-label{color:var(--bg)}
+.card.active-test .card-status{color:var(--bg);opacity:.6}
+.card-icon{width:32px;height:32px;color:var(--text);transition:var(--t)}
+.card-icon svg{width:100%;height:100%;fill:currentColor}
+.card-label{font-size:14px;font-weight:600;color:var(--text);transition:var(--t)}
+.card-status{font-size:11px;color:var(--sec);transition:var(--t)}
+.card-status.pass{color:var(--ok)}.card-status.fail{color:var(--err)}.card-status.warn{color:var(--warn)}
+.test-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--rs);padding:20px;margin-bottom:16px;display:none}
+.test-panel.visible{display:block}
+.test-panel-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.test-panel-title{font-size:16px;font-weight:700}
+.test-panel-close{width:32px;height:32px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:18px;line-height:1}
+.test-panel-close:active{background:var(--raised)}
+.viz{height:120px;background:var(--bg);border-radius:var(--rx);display:flex;align-items:flex-end;justify-content:center;gap:4px;padding:16px;overflow:hidden}
+.vbar{width:8px;background:var(--text);border-radius:4px;transition:height .05s ease;min-height:4px}
+.mbar{width:6px;background:var(--text);border-radius:3px;transition:height .05s ease;min-height:2px}
+.controls{display:flex;gap:10px;margin-top:16px}
+.btn{flex:1;padding:14px;border-radius:var(--rx);border:1px solid var(--border);background:var(--raised);color:var(--text);font-size:14px;font-weight:600;cursor:pointer;transition:var(--t);text-align:center}
+.btn:active{transform:scale(.97);background:var(--bg)}
+.btn.p{background:var(--text);color:var(--bg);border-color:var(--text)}
+.btn.p:active{background:var(--sec)}
+.btn.d{background:var(--err);color:var(--text);border-color:var(--err)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.cam{width:100%;aspect-ratio:4/3;background:var(--bg);border-radius:var(--rx);overflow:hidden;position:relative}
+.cam video,.cam canvas{width:100%;height:100%;object-fit:cover;display:block}
+.cam-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:14px}
+.hbtn{width:100%;padding:20px;border-radius:var(--rx);border:2px solid var(--border);background:var(--bg);color:var(--text);font-size:16px;font-weight:600;cursor:pointer;transition:var(--t);text-align:center}
+.hbtn.a{background:var(--text);color:var(--bg);border-color:var(--text);animation:hp 1.2s ease-in-out infinite}
+@keyframes hp{0%,100%{box-shadow:0 0 0 0 rgba(255,255,255,.2)}50%{box-shadow:0 0 0 12px rgba(255,255,255,0)}}
+.fbtn{width:100%;padding:20px;border-radius:var(--rx);border:2px solid var(--border);background:var(--bg);color:var(--text);font-size:16px;font-weight:600;cursor:pointer;transition:var(--t);display:flex;align-items:center;justify-content:center;gap:10px}
+.fbtn.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.fbtn:active{transform:scale(.97)}
+.dcolors{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:16px}
+.swatch{aspect-ratio:1;border-radius:var(--rx);cursor:pointer;transition:var(--t);border:2px solid transparent}
+.swatch:active{transform:scale(.95)}.swatch.sel{border-color:var(--text)}
+.fs{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;font-size:18px;font-weight:600;cursor:pointer}
+.fs.v{display:flex}
+.tcanvas{width:100%;aspect-ratio:16/10;background:var(--bg);border-radius:var(--rx);border:1px solid var(--border);cursor:crosshair;touch-action:none}
+.ti{text-align:center;color:var(--sec);font-size:13px;margin-top:12px}
+.sr{background:var(--bg);border-radius:var(--rx);padding:16px;font-family:'SF Mono',Monaco,monospace;font-size:13px;line-height:1.6;color:var(--sec)}
+.srow{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border)}
+.srow:last-child{border-bottom:none}
+.sval{color:var(--text);font-weight:600}
+.bvis{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.bbody{width:60px;height:28px;border:2px solid var(--text);border-radius:6px;position:relative;padding:3px}
+.bbody::after{content:'';position:absolute;right:-5px;top:50%;transform:translateY(-50%);width:3px;height:10px;background:var(--text);border-radius:0 2px 2px 0}
+.bfill{height:100%;background:var(--text);border-radius:2px;transition:width .3s ease}
+.btxt{font-size:24px;font-weight:700}
+.sbar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;margin:12px 0}
+.sfill{height:100%;background:var(--text);border-radius:4px;transition:width .5s ease}
+.stxt{display:flex;justify-content:space-between;font-size:13px;color:var(--sec)}
+.ni{background:var(--bg);border-radius:var(--rx);padding:16px}
+.nrow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.nrow:last-child{border-bottom:none}
+.nlab{color:var(--sec)}.nval{color:var(--text);font-weight:600}
+.igrid{display:grid;grid-template-columns:1fr;gap:8px}
+.irow{display:flex;justify-content:space-between;padding:10px 12px;background:var(--bg);border-radius:var(--rx);font-size:14px}
+.ilab{color:var(--sec)}.ival{color:var(--text);font-weight:600;text-align:right;max-width:60%;word-break:break-word}
+.bslider{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:3px;background:var(--bg);outline:none;margin:16px 0}
+.bslider::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:24px;border-radius:50%;background:var(--text);cursor:pointer;border:3px solid var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.bslider::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--text);cursor:pointer;border:3px solid var(--surface);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--raised);border:1px solid var(--border);color:var(--text);padding:12px 24px;border-radius:var(--rx);font-size:14px;font-weight:500;z-index:200;opacity:0;transition:all .3s cubic-bezier(.4,0,.2,1);white-space:nowrap;pointer-events:none}
+.toast.v{transform:translateX(-50%) translateY(0);opacity:1}
+@supports(padding-top:env(safe-area-inset-top)){.header{padding-top:max(20px,env(safe-area-inset-top))}.scroll-area{padding-bottom:max(40px,env(safe-area-inset-bottom))}}
+</style>
+</head>
+<body>
+<div class="header"><div><div class="header-title">Phone Diagnostics</div><div class="header-sub" id="di">Detecting...</div></div><div class="header-actions"><button class="icon-btn" id="rb" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 0 0-8 8 8 8 0 0 0 8 8 8 8 0 0 0 7.5-5.25l-2.08-.35A5.95 5.95 0 0 1 12 18a6 6 0 0 1-6-6 6 6 0 0 1 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg></button></div></div>
+<div class="scroll-area" id="sa">
+<div class="section"><div class="section-title">Audio</div><div class="grid">
+<div class="card" data-test="speaker" onclick="ot('speaker')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg></div><div class="card-label">Speaker</div><div class="card-status" id="ss">Tap to test</div></div>
+<div class="card" data-test="mic" onclick="ot('mic')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3A5.97 5.97 0 0 1 12 18a5.97 5.97 0 0 1-5.91-5H3v2h3.09A5.97 5.97 0 0 0 12 20a5.97 5.97 0 0 0 5.91-5H21v-2h-3.09z"/></svg></div><div class="card-label">Microphone</div><div class="card-status" id="ms">Tap to test</div></div>
+<div class="card" data-test="haptic" onclick="ot('haptic')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.87-3.13-7-7-7zM9 20h6v2H9z"/></svg></div><div class="card-label">Haptics</div><div class="card-status" id="hs">Tap to test</div></div>
+<div class="card" data-test="flashlight" onclick="ot('flashlight')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M6 2h12v3H6zm0 5h12v3H6zm0 5h12v3H6z"/></svg></div><div class="card-label">Flashlight</div><div class="card-status" id="fs">Tap to test</div></div>
+</div></div>
+
+<div class="test-panel" id="sp"><div class="test-panel-header"><div class="test-panel-title">Speaker Test</div><button class="test-panel-close" onclick="ct('speaker')">&times;</button></div><div class="viz" id="sv"></div><div class="controls"><button class="btn p" id="spb" onclick="ts()">Play Tone</button><button class="btn" onclick="pt(440)">440 Hz</button><button class="btn" onclick="pt(1000)">1 kHz</button></div></div>
+<div class="test-panel" id="mp"><div class="test-panel-header"><div class="test-panel-title">Microphone Test</div><button class="test-panel-close" onclick="ct('mic')">&times;</button></div><div class="viz" id="mm"></div><div class="controls"><button class="btn p" id="mrb" onclick="tm()">Start Recording</button><button class="btn" id="mpb" onclick="pr()" disabled>Play Back</button></div></div>
+<div class="test-panel" id="hp"><div class="test-panel-header"><div class="test-panel-title">Haptic Feedback</div><button class="test-panel-close" onclick="ct('haptic')">&times;</button></div><button class="hbtn" id="htb" onclick="th()">Tap to Activate</button><div class="ti">Tap once to start continuous vibration. Tap again to stop.</div></div>
+<div class="test-panel" id="fp"><div class="test-panel-header"><div class="test-panel-title">Flashlight</div><button class="test-panel-close" onclick="ct('flashlight')">&times;</button></div><button class="fbtn" id="fb" onclick="tf()"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 2h12v3H6zm0 5h12v3H6zm0 5h12v3H6z"/></svg>Turn On Flashlight</button><div class="ti">Requires camera permission. May not work on all devices.</div></div>
+
+<div class="section"><div class="section-title">Camera</div><div class="grid">
+<div class="card" data-test="camera-front" onclick="ot('camera-front')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M9.4 10.5l4.77-8.26C13.47 2.09 12.75 2 12 2c-2.4 0-4.6.85-6.32 2.25l3.66 6.35.06-.1z"/></svg></div><div class="card-label">Front Camera</div><div class="card-status" id="cfs">Tap to test</div></div>
+<div class="card" data-test="camera-back" onclick="ot('camera-back')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M9.4 10.5l4.77-8.26C13.47 2.09 12.75 2 12 2c-2.4 0-4.6.85-6.32 2.25l3.66 6.35.06-.1z"/></svg></div><div class="card-label">Rear Camera</div><div class="card-status" id="cbs">Tap to test</div></div>
+</div></div>
+
+<div class="test-panel" id="cp"><div class="test-panel-header"><div class="test-panel-title" id="cpt">Camera Test</div><button class="test-panel-close" onclick="ct('camera')">&times;</button></div><div class="cam" id="cpr"><div class="cam-ph" id="cph">Camera preview will appear here</div></div><div class="controls" style="margin-top:12px"><button class="btn p" id="ctb" onclick="tc()">Start Camera</button><button class="btn d" id="csb" onclick="sc()" disabled>Stop</button></div></div>
+
+<div class="section"><div class="section-title">Display</div><div class="grid">
+<div class="card" data-test="display-colors" onclick="ot('display-colors')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18 9 9 0 0 0 0-18zm0 16a7 7 0 1 1 0-14 7 7 0 0 1 0 14z"/></svg></div><div class="card-label">Color Test</div><div class="card-status" id="ds">Tap to test</div></div>
+<div class="card" data-test="display-touch" onclick="ot('display-touch')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M9 11.24V7.5C9 6.12 10.12 5 11.5 5S14 6.12 14 7.5v3.74c1.21-.81 2-2.18 2-3.74C16 5.01 13.99 3 11.5 3S7 5.01 7 7.5c0 1.56.79 2.93 2 3.74z"/></svg></div><div class="card-label">Touch Test</div><div class="card-status" id="ts2">Tap to test</div></div>
+<div class="card" data-test="display-brightness" onclick="ot('display-brightness')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12 20 8.69z"/></svg></div><div class="card-label">Brightness</div><div class="card-status" id="bs">Tap to test</div></div>
+<div class="card" data-test="display-dead" onclick="ot('display-dead')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div><div class="card-label">Dead Pixels</div><div class="card-status" id="dps">Tap to test</div></div>
+</div></div>
+
+<div class="test-panel" id="dcp"><div class="test-panel-header"><div class="test-panel-title">Color Test</div><button class="test-panel-close" onclick="ct('display-colors')">&times;</button></div><div class="dcolors" id="dc"></div><button class="btn" onclick="sfc()">Fullscreen Color</button></div>
+<div class="test-panel" id="dtp"><div class="test-panel-header"><div class="test-panel-title">Touch Test</div><button class="test-panel-close" onclick="ct('display-touch')">&times;</button></div><canvas class="tcanvas" id="tcan"></canvas><div class="ti">Draw on the canvas to test touch sensitivity and multi-touch</div><button class="btn" onclick="ctc()" style="margin-top:12px">Clear Canvas</button></div>
+<div class="test-panel" id="dbp"><div class="test-panel-header"><div class="test-panel-title">Brightness Test</div><button class="test-panel-close" onclick="ct('display-brightness')">&times;</button></div><div class="ti">Adjust slider to test screen brightness levels</div><input type="range" class="bslider" id="bsl" min="0" max="100" value="50"><div class="nrow"><span class="nlab">Current Level</span><span class="nval" id="bv">50%</span></div></div>
+<div class="test-panel" id="ddp"><div class="test-panel-header"><div class="test-panel-title">Dead Pixel Test</div><button class="test-panel-close" onclick="ct('display-dead')">&times;</button></div><div class="dcolors" id="ddc"></div><button class="btn" onclick="sfd()">Fullscreen Test</button><div class="ti" style="margin-top:12px">Look for stuck or dead pixels on each color</div></div>
+<div class="fs" id="fsc" onclick="cfc()"><span>Tap to exit</span></div>
+
+<div class="section"><div class="section-title">Sensors</div><div class="grid">
+<div class="card" data-test="accelerometer" onclick="ot('accelerometer')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div><div class="card-label">Accelerometer</div><div class="card-status" id="as">Tap to test</div></div>
+<div class="card" data-test="gyroscope" onclick="ot('gyroscope')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div><div class="card-label">Gyroscope</div><div class="card-status" id="gs">Tap to test</div></div>
+<div class="card" data-test="orientation" onclick="ot('orientation')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div><div class="card-label">Orientation</div><div class="card-status" id="os">Tap to test</div></div>
+<div class="card" data-test="proximity" onclick="ot('proximity')"><div class="card-icon"><svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg></div><div class="card-label">Proximity</div><div class="card-status" id="ps">Tap to test</div></div>
+</div></div>
+
+<div class="test-panel" id="ap"><div class="test-panel-header"><div class="test-panel-title">Accelerometer</div><button class="test-panel-close" onclick="ct('accelerometer')">&times;</button></div><div class="sr" id="ar"><div class="srow"><span>X</span><span class="sval" id="ax">--</span></div><div class="srow"><span>Y</span><span class="sval" id="ay">--</span></div><div class="srow"><span>Z</span><span class="sval" id="az">--</span></div></div><div class="ti" style="margin-top:12px">Move your device to see sensor data</div></div>
+<div class="test-panel" id="gp"><div class="test-panel-header"><div class="test-panel-title">Gyroscope</div><button class="test-panel-close" onclick="ct('gyroscope')">&times;</button></div><div class="sr" id="gr"><div class="srow"><span>Alpha</span><span class="sval" id="ga">--</span></div><div class="srow"><span>Beta</span><span class="sval" id="gb">--</span></div><div class="srow"><span>Gamma</span><span class="sval" id="gg">--</span></div></div><div class="ti" style="margin-top:12px">Rotate your device to see gyroscope data</div></div>
+<div class="test-panel" id="op"><div class="test-panel-header"><div class="test-panel-title">Device Orientation</div><button class="test-panel-close" onclick="ct('orientation')">&times;</button></div><div class="sr" id="or"><div class="srow"><span>Alpha</span><span class="sval" id="oa">--</span></div><div class="srow"><span>Beta</span><span class="sval" id="ob">--</span></div><div cl
